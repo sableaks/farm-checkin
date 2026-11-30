@@ -1,5 +1,6 @@
 'use client';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Calendar from './Calendar';
 import { post, useMinute } from '@/lib/client';
 import { MONTHS, WEEKDAYS, clock, dayKey, hDec, hm, liveTotals } from '@/lib/time';
 import { Avatar, StatusPill } from './ui';
@@ -251,7 +252,7 @@ function Kpi({ label, value, sub, tone }) {
 }
 
 /* ---------------- detail view for one worker ---------------- */
-function Detail({ worker, data, ym, setYm, adminKey, onBack }) {
+function Detail({ worker, data, ym, setYm, adminKey, onBack, call, ok }) {
   const now = useMinute();
   const today = dayKey(now || Date.now());
   const isCurrent = today.startsWith(ym);
@@ -302,6 +303,13 @@ function Detail({ worker, data, ym, setYm, adminKey, onBack }) {
   const prev = monthTotal(log, prevYm, upTo);
   const diff = a.total - prev;
   const prevName = MONTHS[Number(prevYm.slice(5)) - 1].toLowerCase();
+  const onSetDay = useCallback(
+    async (id, day, minutes) => {
+      await call({ action: 'setDay', id, day, minutes });
+      ok?.('Часовете за деня са поправени');
+    },
+    [call, ok]
+  );
 
   function csv() {
     const head = ['Дата', 'Ден', 'Начало', 'Край', 'Работа (ч)', 'Почивка (мин)', 'Почивки', 'Бележка'];
@@ -332,7 +340,7 @@ function Detail({ worker, data, ym, setYm, adminKey, onBack }) {
   return (
     <div className="summary fade-in">
       <div className="sum-head card">
-        <button className="link no-print" onClick={onBack}>← Всички</button>
+        <button className="btn btn-ghost no-print" onClick={onBack}>← Назад към всички</button>
         <div className="sum-who">
           <Avatar id={worker.id} name={worker.name} size={48} />
           <div>
@@ -409,6 +417,24 @@ function Detail({ worker, data, ym, setYm, adminKey, onBack }) {
         </div>
       </div>
 
+      {call && (
+        <div className="card pad">
+          <div className="sec-h">
+            <h3>Календар</h3>
+            <span className="muted small">Натисни ден, за да видиш часовете или да ги поправиш</span>
+          </div>
+          <Calendar
+            key={worker.id}
+            workerId={worker.id}
+            log={log}
+            liveTodaySec={Math.floor(live.w / 60) * 60}
+            editable
+            onSetDay={onSetDay}
+            ym={ym}
+          />
+        </div>
+      )}
+
       <div className="card pad">
         <div className="sec-h">
           <h3>Ден по ден</h3>
@@ -461,9 +487,11 @@ function Detail({ worker, data, ym, setYm, adminKey, onBack }) {
 }
 
 /* ---------------- list of workers ---------------- */
-export default function Summary({ data, adminKey }) {
+export default function Summary({ data, adminKey, sel: selProp, onSel, call, ok }) {
   const now = useMinute();
-  const [sel, setSel] = useState(null);
+  const [selLocal, setSelLocal] = useState(null);
+  const sel = onSel ? selProp : selLocal;
+  const setSel = onSel || setSelLocal;
   const [ym, setYm] = useState(() => dayKey(Date.now()).slice(0, 7));
   const worker = data.workers.find((w) => w.id === sel);
 
@@ -480,6 +508,8 @@ export default function Summary({ data, adminKey }) {
         setYm={setYm}
         adminKey={adminKey}
         onBack={() => setSel(null)}
+        call={call}
+        ok={ok}
       />
     );
   }
@@ -488,7 +518,10 @@ export default function Summary({ data, adminKey }) {
   return (
     <section className="fade-in">
       <div className="sum-list-h">
-        <h2>Резюме на работник</h2>
+        <div>
+          <h2>Отчети</h2>
+          <p className="muted small sum-hint">Натисни човек, за да видиш всичко за месеца.</p>
+        </div>
         <div className="month-nav">
           <button className="icon-btn" onClick={() => setYm(shiftYm(ym, -1))} aria-label="Предишен месец">‹</button>
           <b>{monthLabel(ym)}</b>
@@ -523,7 +556,6 @@ export default function Summary({ data, adminKey }) {
           );
         })}
       </div>
-      <p className="muted small center-t">Натисни работник за подробен отчет за месеца.</p>
     </section>
   );
 }

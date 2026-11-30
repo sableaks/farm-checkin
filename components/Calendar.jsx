@@ -11,9 +11,10 @@ function shift(ym, d) {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
 
-function Calendar({ workerId, log, liveTodaySec = 0, editable = false, onSetDay }) {
+function Calendar({ workerId, log, liveTodaySec = 0, editable = false, onSetDay, ym: ymProp }) {
   const today = dayKey(Date.now());
-  const [ym, setYm] = useState(today.slice(0, 7));
+  const [ymLocal, setYm] = useState(today.slice(0, 7));
+  const ym = ymProp || ymLocal;
   const [sel, setSel] = useState(null);
   const [events, setEvents] = useState(null);
   const [edit, setEdit] = useState('');
@@ -74,9 +75,9 @@ function Calendar({ workerId, log, liveTodaySec = 0, editable = false, onSetDay 
   return (
     <div className="cal">
       <div className="cal-head">
-        <button className="icon-btn" onClick={() => { setYm(shift(ym, -1)); setSel(null); }} aria-label="Предишен месец">‹</button>
+        {ymProp ? <span /> : <button className="icon-btn" onClick={() => { setYm(shift(ym, -1)); setSel(null); }} aria-label="Предишен месец">‹</button>}
         <div className="cal-title">{MONTHS[m - 1]} {y}</div>
-        <button className="icon-btn" onClick={() => { setYm(shift(ym, 1)); setSel(null); }} aria-label="Следващ месец">›</button>
+        {ymProp ? <span /> : <button className="icon-btn" onClick={() => { setYm(shift(ym, 1)); setSel(null); }} aria-label="Следващ месец">›</button>}
       </div>
       <div className="cal-grid">
         {WEEKDAYS.map((w) => (
@@ -131,7 +132,7 @@ function Calendar({ workerId, log, liveTodaySec = 0, editable = false, onSetDay 
           {editable && (
             <div className="day-edit">
               <label>
-                Коригирай часове
+                Колко часа е работил този ден?
                 <input inputMode="decimal" value={edit} onChange={(e) => setEdit(e.target.value)} placeholder="напр. 8 или 7.5" />
               </label>
               <button className="btn btn-sm btn-green" disabled={saving} onClick={saveDay}>
